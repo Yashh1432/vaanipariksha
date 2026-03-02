@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Upload Exam — VaaniPariksha{% endblock %}
+
+{% block content %}
+<section class="hero" aria-label="Upload examination paper">
+    <div class="container">
+        <h1>Voice-Based Examination</h1>
+        <p>Upload your PDF question paper and let VaaniPariksha transform it into an interactive, voice-driven exam experience for visually impaired students.</p>
+
+        <!-- Stepper / Guidance -->
+        <div class="card" style="max-width: 640px; margin: 0 auto 32px;">
+            <div class="card-header">
+                <h3 class="card-title">How it works</h3>
+                <p class="card-subtitle">
+                    1) Upload PDF & configure exam · 2) Let the system parse questions · 3) Launch a fully voice-driven exam session.
+                </p>
+            </div>
+        </div>
+
+        <!-- Upload Form -->
+        <form id="uploadForm" enctype="multipart/form-data" aria-describedby="uploadHelpText">
+            <div class="upload-zone" id="uploadZone" role="button" tabindex="0"
+                 aria-label="Click or drag a PDF file to upload">
+                <span class="upload-icon">📄</span>
+                <h3>Drop your PDF here or click to browse</h3>
+                <p id="uploadHelpText">Only examination PDFs up to 50MB are supported. Ensure the paper is final and formatted clearly.</p>
+                <input type="file" id="fileInput" accept=".pdf" hidden aria-label="Select PDF file">
+            </div>
+
+            <!-- Exam Settings (shown after file selected) -->
+            <div id="examSettings" style="display:none; max-width: 640px; margin: 24px auto 0;">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📋 Exam Settings</h3>
+                        <p class="card-subtitle">These details will be announced to the student at the start of the voice exam.</p>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="examTitle">Exam Title</label>
+                        <input type="text" id="examTitle" class="form-input"
+                               placeholder="e.g., Physics Mid-Term 2026" aria-required="true">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="examDuration">Duration (minutes)</label>
+                        <input type="number" id="examDuration" class="form-input" value="60"
+                               min="5" max="300" aria-required="true">
+                    </div>
+                    <div id="selectedFile" style="margin-bottom: 16px; color: var(--text-secondary); font-size: 0.9rem;"></div>
+                    <button type="submit" class="btn btn-primary btn-lg" style="width:100%;" id="uploadBtn">
+                        🚀 Upload & Parse
+                    </button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Progress -->
+        <div id="uploadProgress" style="display:none; max-width: 640px; margin: 32px auto 0;">
+            <div class="card">
+                <div style="text-align:center;">
+                    <div class="spinner" role="status" aria-live="polite"></div>
+                    <p id="progressText" style="margin-top:16px; color: var(--text-secondary);">Uploading and parsing PDF...</p>
+                </div>
+                <div class="progress-bar" aria-hidden="true">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Parse Results -->
+        <div id="parseResults" style="display:none;" class="parse-results">
+            <div class="card">
+                <div class="card-header" style="text-align:center;">
+                    <h3 class="card-title" style="color: var(--accent-secondary);">✅ Questions Parsed Successfully</h3>
+                    <p class="card-subtitle">Review the detected questions and then launch the student-facing exam.</p>
+                </div>
+                <div id="resultStats"></div>
+                <div style="text-align: center; margin-top: 24px;">
+                    <button class="btn btn-primary btn-lg" id="startExamBtn">
+                        🎙 Start Voice Exam
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+{% endblock %}

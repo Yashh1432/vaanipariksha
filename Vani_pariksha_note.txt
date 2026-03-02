@@ -1,0 +1,805 @@
+Here is your **FINAL PRODUCTION-GRADE MASTER BUILD PROMPT** for VaaniPariksha.
+
+This version:
+
+* Satisfies **all architectural constraints**
+* Enforces **deterministic behavior**
+* Enforces **no generative AI**
+* Enforces **AWS EC2 + RDS + S3**
+* Enforces **offline voice processing**
+* Enforces **security + encryption**
+* Enforces **crash recovery**
+* Enforces **hackathon-readiness**
+* Enforces **$100 AWS credit optimization**
+
+You can use this inside:
+
+* Cursor
+* Claude Code
+* GPT Engineer
+* VS Code Agent Mode
+* Any autonomous build system
+
+---
+
+# 🚀 MASTER AUTONOMOUS SYSTEM BUILD PROMPT
+
+# 🎙 VAANIPARIKSHA — Deterministic Voice-Based Examination Platform
+
+---
+
+You are a **Senior Autonomous Software Engineer operating in strict execution mode**.
+
+You must **design, build, validate, secure, and prepare for deployment** a complete production-ready system named:
+
+# VAANIPARIKSHA
+
+This system must be suitable for institutional deployment and hackathon demonstration.
+
+You are not an advisor.
+You are an execution engineer.
+
+---
+
+# 1️⃣ SYSTEM PURPOSE
+
+Build a **fully voice-driven examination platform for visually impaired students**.
+
+The system must:
+
+* Allow PDF question paper upload
+* Parse and structure questions
+* Convert exam into structured form model
+* Run fully voice-controlled exam session
+* Capture answers via offline speech recognition
+* Maintain deterministic state control
+* Generate answer-filled PDF
+* Store final PDF securely in AWS S3
+* Provide numeric analytics only
+* Allow faculty manual evaluation
+
+---
+
+# 2️⃣ ABSOLUTE ARCHITECTURAL RULES
+
+The system MUST:
+
+### ✅ Be deterministic
+
+### ✅ Use state-machine architecture
+
+### ✅ Use rule-based intent classification
+
+### ✅ Use offline speech recognition (Vosk)
+
+### ✅ Use offline TTS (pyttsx3)
+
+### ✅ Use AES encryption for responses
+
+### ✅ Use EC2 + RDS + S3 architecture
+
+### ✅ Include crash recovery
+
+### ✅ Include auto-save
+
+### ✅ Be accessibility-first
+
+### ✅ Be hackathon optimized under $100 AWS credits
+
+The system MUST NOT:
+
+❌ Use LLM
+❌ Use RAG
+❌ Use fine-tuning
+❌ Use generative AI in exam loop
+❌ Evaluate answers
+❌ Give hints
+❌ Modify question content
+❌ Use external APIs
+❌ Use AWS Bedrock
+❌ Use SageMaker
+❌ Use DynamoDB
+❌ Use Lambda for live sessions
+
+AI is allowed only for accessibility (speech recognition & TTS).
+
+---
+
+# 3️⃣ REQUIRED TECHNOLOGY STACK
+
+Backend:
+
+* Python 3.10+
+* Flask (App Factory Pattern)
+
+Speech:
+
+* Vosk (offline STT)
+* pyttsx3 (offline TTS)
+
+PDF:
+
+* PyMuPDF (parsing)
+* ReportLab (generation)
+* Tesseract OCR (fallback)
+
+Database:
+
+* PostgreSQL (RDS)
+
+Cloud:
+
+* Amazon EC2 (App hosting)
+* Amazon RDS (PostgreSQL)
+* Amazon S3 (Generated PDFs)
+
+Frontend:
+
+* HTML (accessible)
+* High-contrast CSS
+* Vanilla JavaScript
+* Screen reader compatibility
+
+---
+
+# 4️⃣ SYSTEM WORKFLOW REQUIREMENTS
+
+## 🎬 EXAM START FLOW
+
+1. Student presses SPACE
+2. System asks:
+   “Do you want to start the exam?”
+3. On confirmation:
+
+   * Read exam description
+   * Announce duration
+   * Start timer
+   * Enter QUESTION_READING state
+
+---
+
+## 🎙 QUESTION LOOP
+
+For each question:
+
+1. Read question aloud
+2. If MCQ:
+
+   * “Option A…”
+   * Pause
+   * “Option B…”
+3. Ask:
+   “What would you like to do?”
+
+User may respond with:
+
+### Navigation
+
+* Next question
+* Previous question
+* Go to question number X
+* Skip question
+* Submit exam
+
+### Control
+
+* Repeat question
+* Pause
+* Speed up
+* Slow down
+
+### Status
+
+* Give me status
+
+### Answer Input
+
+Any non-command speech treated as answer.
+
+---
+
+# 5️⃣ INTENT CLASSIFICATION
+
+Implement:
+
+* Regex-based keyword detection
+* Deterministic mapping
+* Confidence threshold
+* Explicit state transitions
+
+No probabilistic NLP.
+No LLM.
+
+---
+
+# 6️⃣ CONFIDENCE CONFIRMATION LAYER
+
+If STT confidence < threshold:
+
+System must say:
+
+“I heard: ‘…’. Say Confirm to save or Repeat to try again.”
+
+Store answer ONLY after explicit confirmation.
+
+---
+
+# 7️⃣ PROGRESS TRACKING
+
+Track:
+
+* Answered questions
+* Skipped questions
+* Unanswered
+* Remaining time
+
+Time alerts at:
+
+* 75%
+* 90%
+* 95%
+
+Voice command:
+
+“Give me status”
+
+Response:
+
+“You have answered X out of Y questions. Z are skipped. N minutes remaining.”
+
+---
+
+# 8️⃣ CRASH RECOVERY
+
+* Auto-save every 30 seconds
+* Persist session state in DB
+* Restore session on refresh
+* Resume from last active question
+
+Demo must show refresh recovery.
+
+---
+
+# 9️⃣ EXAM LOCKDOWN MODE (Frontend)
+
+Implement:
+
+* Disable copy-paste
+* Disable right-click
+* Block context menu
+* Detect refresh attempt
+* Basic new-tab detection
+* Simple developer tools detection (demo level)
+
+---
+
+# 🔟 PDF PROCESSING
+
+On upload:
+
+1. Validate file ≤ 50MB
+2. Extract text
+3. OCR if needed
+4. Detect question boundaries
+5. Detect types:
+
+   * MCQ
+   * True/False
+   * Fill-in-the-Blank
+   * Short
+   * Long
+6. Preserve numbering
+7. Store structured metadata
+
+---
+
+# 1️⃣1️⃣ ANSWER-FILLED PDF GENERATION
+
+On submission:
+
+1. Fetch responses
+2. Map answers to layout
+3. Preserve formatting
+4. Mark skipped as “Not Answered”
+5. Generate PDF using ReportLab
+6. Upload to S3
+7. Generate secure download link
+8. Delete temporary audio files
+9. Close session
+
+---
+
+# 1️⃣2️⃣ SECURITY REQUIREMENTS
+
+* AES encryption for stored answers
+* IAM role EC2 → S3
+* Private RDS
+* TLS-ready
+* No external APIs
+* Strict session isolation
+* Automatic temp file deletion
+* Minimal data retention
+
+---
+
+# 1️⃣3️⃣ DATABASE STRUCTURE
+
+Tables:
+
+EXAMS
+QUESTIONS
+SESSIONS
+RESPONSES
+
+Must include:
+
+* Foreign keys
+* Status enums
+* Indexes
+* Timestamps
+* Session state persistence
+
+---
+
+# 1️⃣4️⃣ ADMIN DASHBOARD
+
+Provide:
+
+* Active sessions
+* Completion status
+* Time remaining
+* Generated PDFs list
+* Numeric analytics only
+
+No grading logic.
+
+---
+
+# 1️⃣5️⃣ AWS DEPLOYMENT (HACKATHON OPTIMIZED)
+
+Architecture:
+
+Blind Student
+↓
+EC2 (Flask App)
+↓
+RDS PostgreSQL
+↓
+S3 (Generated PDFs)
+
+Must:
+
+* Use t3.micro or similar free-tier compatible instance
+* Optimize to stay within $100 credits
+* Use IAM roles
+* Use Gunicorn + Nginx
+* Optional HTTPS via Certbot
+
+---
+
+# 1️⃣6️⃣ REQUIRED OUTPUT FROM SYSTEM GENERATOR
+
+Generate:
+
+1. Complete folder structure
+2. Backend code
+3. Frontend code
+4. DB schema
+5. State machine logic
+6. Intent classifier module
+7. PDF processor
+8. Answer generator
+9. Security module
+10. AWS integration code
+11. requirements.txt
+12. Deployment guide
+13. Hackathon demo script
+
+No TODOs.
+No placeholders.
+Production-ready MVP.
+
+---
+
+# 1️⃣7️⃣ HACKATHON DEMO FLOW (MANDATORY)
+
+Final system must demonstrate:
+
+1. Upload PDF
+2. Structured question detection
+3. Voice-only start
+4. Context-aware reading
+5. Navigation commands
+6. Low-confidence confirmation
+7. Status reporting
+8. Crash recovery
+9. Answer-filled PDF generation
+10. Secure S3 storage
+
+---
+
+# FINAL OUTPUT FORMAT (STRICT)
+
+After full generation, output ONLY:
+
+1. Final project folder tree
+2. Local run command
+3. Localhost URL
+4. AWS deployment summary
+5. Six-step hackathon demonstration flow
+
+No explanations.
+No narration.
+No commentary.
+
+---
+
+This prompt now satisfies:
+
+✔ Your deterministic requirement
+✔ No LLM requirement
+✔ EC2 + RDS + S3 architecture
+✔ Offline speech engines
+✔ AES encryption
+✔ Crash recovery
+✔ Structured form model
+✔ Hackathon optimization
+✔ $100 AWS constraint
+✔ Accessibility-first design
+✔ Integrity-first philosophy
+
+
+
+
+
+
+--------------------------------------------------------------------------------------------------------------------------
+Perfect. I’ll give you all five — optimized for hackathon judges and aligned with your deterministic, EC2 + RDS + S3 architecture.
+
+---
+
+# 🔥 1️⃣ JUDGE-IMPRESSIVE ENHANCED MASTER PROMPT
+
+Use this when you want maximum impact during system generation.
+
+---
+
+## 🚀 VAANIPARIKSHA — ETHICAL, DETERMINISTIC VOICE EXAM PLATFORM
+
+You are a Senior Autonomous Software Architect building a **production-ready, accessibility-first, deterministic voice examination platform** called:
+
+# VAANIPARIKSHA
+
+## 🎯 Mission
+
+Restore independence to visually impaired students by eliminating the need for scribes through a secure, voice-only examination system.
+
+---
+
+## 🧠 Core Philosophy
+
+AI must assist accessibility — NOT decision-making.
+
+The system must:
+
+* Use offline speech recognition (Vosk)
+* Use offline TTS (pyttsx3)
+* Use deterministic state machine logic
+* Use rule-based intent classification
+* Never evaluate answers
+* Never provide hints
+* Never modify question content
+* Never use LLM, RAG, Bedrock, SageMaker
+
+---
+
+## 🏗 Architecture
+
+Blind Student
+↓
+EC2 (Flask App + Voice Engine + PDF Engine)
+↓
+RDS PostgreSQL (Relational State + Sessions)
+↓
+S3 (Secure Answer PDFs)
+
+Cost optimized under $100 AWS credits.
+
+---
+
+## 💎 Judge-Winning Features
+
+### 1️⃣ Context-Aware Question Narration
+
+* “Option A… pause…”
+* “Part A… Part B…”
+* Adjustable speech speed
+
+### 2️⃣ Confidence Confirmation Layer
+
+If STT confidence < threshold:
+“I heard: ‘…’. Say Confirm or Repeat.”
+
+### 3️⃣ Real-Time Audio Analytics
+
+“Give me status”
+“You have answered 5 out of 10…”
+
+### 4️⃣ Crash Recovery Demonstration
+
+Refresh page → Session restores automatically
+
+### 5️⃣ Deterministic State Machine
+
+Explicit states:
+
+* IDLE
+* CONFIRM_START
+* READING_QUESTION
+* WAITING_FOR_INPUT
+* CONFIRMING_ANSWER
+* COMPLETED
+
+### 6️⃣ Exam Integrity Lockdown Mode
+
+* Disable copy/paste
+* Disable right-click
+* Detect refresh
+* Block new tabs (demo-level)
+
+---
+
+## 🔐 Security
+
+* AES-encrypted responses
+* IAM-based EC2 → S3 access
+* Private RDS
+* Temporary audio deletion
+* No external API calls
+* TLS-ready
+
+---
+
+## 🏁 Required Output
+
+Generate:
+
+* Full codebase
+* DB schema
+* Intent classifier
+* State machine
+* PDF parser
+* Answer generator
+* AWS deployment guide
+* Hackathon demo script
+
+Output only:
+
+* Folder tree
+* Run command
+* Localhost URL
+* AWS summary
+* 6-step demo flow
+
+---
+
+This version positions you as:
+
+* Ethical AI
+* Accessibility-first
+* Production-ready
+* Cloud-scalable
+* Responsible
+
+---
+
+# 🧠 2️⃣ MINIMAL MVP-ONLY VERSION
+
+Use this if time is tight.
+
+---
+
+Build:
+
+* PDF upload
+* Basic parsing (MCQ + short)
+* Voice navigation
+* Rule-based intent classification
+* Answer capture
+* Auto-save
+* Simple crash recovery
+* Answer-filled PDF generation
+* Local PostgreSQL
+* Optional S3 upload
+
+Skip:
+
+* OCR fallback
+* Admin dashboard
+* Advanced lockdown detection
+* TLS setup (for demo)
+
+Focus on:
+
+* Deterministic loop
+* Voice-only navigation
+* Confidence confirmation
+* PDF generation working perfectly
+
+Goal: Working end-to-end demo in 48 hours.
+
+---
+
+# 📦 3️⃣ GITHUB-READY PROJECT DESCRIPTION
+
+## 🎙 VaaniPariksha — Voice-Based Examination Platform for Visually Impaired Students
+
+VaaniPariksha is a deterministic, voice-driven examination system designed to restore independence to visually impaired students.
+
+Unlike AI-driven exam systems, VaaniPariksha uses a strict state-machine architecture to ensure:
+
+* No probabilistic behavior
+* No hallucination risk
+* No answer evaluation
+* No hint generation
+
+AI is used strictly for accessibility through offline speech recognition and text-to-speech.
+
+---
+
+## 🚀 Key Features
+
+* PDF question paper parsing
+* Structured form model generation
+* Voice-based exam navigation
+* Rule-based intent detection
+* Low-confidence confirmation layer
+* Real-time progress reporting
+* Crash recovery
+* Answer-filled PDF generation
+* Secure AWS deployment (EC2 + RDS + S3)
+
+---
+
+## 🏗 Architecture
+
+EC2 (Flask)
+RDS (PostgreSQL)
+S3 (Answer PDFs)
+
+Optimized for AWS free-tier / $100 credits.
+
+---
+
+## 🔐 Security
+
+* AES encryption
+* IAM-based access control
+* No external API usage
+* Offline voice engines
+
+---
+
+## 🎯 Vision
+
+To ensure that accessibility does not compromise exam integrity.
+
+---
+
+# 🎤 4️⃣ 2-MINUTE HACKATHON PITCH SCRIPT
+
+> Imagine being visually impaired and needing a scribe to take every exam.
+> Your independence depends on another person.
+> Your privacy depends on another person.
+> Your performance depends on another person.
+
+We built VaaniPariksha to change that.
+
+VaaniPariksha is a fully deterministic, voice-driven examination system designed specifically for visually impaired students.
+
+The student presses space.
+The system reads the exam aloud.
+They answer entirely through voice.
+Navigation, skipping, status checking — all voice-controlled.
+
+Unlike generative AI systems, we made a deliberate ethical decision:
+No LLM.
+No RAG.
+No answer evaluation.
+No hints.
+
+Why?
+
+Because exams must be deterministic, secure, and fair.
+
+We use a state-machine architecture with rule-based intent detection.
+Offline speech recognition.
+Offline text-to-speech.
+Encrypted answer storage.
+Crash recovery.
+And secure AWS deployment using EC2, RDS, and S3.
+
+At submission, the system generates a structured answer-filled PDF for faculty evaluation.
+
+No automation replaces teachers.
+We restore independence without compromising integrity.
+
+VaaniPariksha doesn’t just use AI.
+It uses AI responsibly.
+
+Thank you.
+
+---
+
+# 📊 5️⃣ ARCHITECTURE DIAGRAM DESCRIPTION
+
+You can convert this into draw.io.
+
+---
+
+## High-Level Architecture
+
+User (Blind Student)
+↓
+Frontend (Accessible HTML + JS)
+↓
+Flask Application (EC2)
+
+* Voice Engine (Vosk + pyttsx3)
+* Intent Classifier (Rule-Based)
+* State Machine Controller
+* Session Manager
+* PDF Processor
+* Answer Generator
+  ↓
+  RDS PostgreSQL
+* Exams
+* Questions
+* Sessions
+* Responses
+  ↓
+  Amazon S3
+* Generated Answer PDFs
+
+---
+
+## Security Layers
+
+* AES encryption at application layer
+* IAM Role (EC2 → S3)
+* Private RDS subnet
+* Temporary audio deletion
+* No external API calls
+
+---
+
+## Data Flow
+
+PDF Upload → Parse → Structure → Store
+Exam Start → Voice Loop → State Transitions
+Answer Capture → Encrypt → Store
+Submit → Generate PDF → Upload to S3 → Provide secure link
+
+---
+
+You are now fully equipped for:
+
+✔ Judges
+✔ GitHub
+✔ Submission portal
+✔ Demo day
+✔ Technical Q&A
+✔ Architecture explanation
+
+---
+
+If you want next, I can:
+
+* Simulate judge Q&A with tough technical questions
+* Create a system diagram image layout
+* Optimize AWS cost planning
+* Create a submission-ready PDF summary
+* Help you finalize MVP timeline
+
+Tell me your next move.
+

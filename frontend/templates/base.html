@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="VaaniPariksha — Voice-based examination platform for accessible education">
+    <title>{% block title %}VaaniPariksha{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <!-- Lockdown warning (only shown on exam page) -->
+    <div class="lockdown-banner" id="lockdownBanner" role="alert" style="display:none;">
+        ⚠ Exam lockdown active — Copy, paste, and tab switching are monitored
+    </div>
+
+    <!-- Navbar — links depend on role set by child template -->
+    <nav class="navbar" role="navigation" aria-label="Main navigation">
+        <div class="container">
+            <a href="/" class="logo" aria-label="VaaniPariksha Home">
+                <span class="logo-icon">🎙</span>
+                <span>VaaniPariksha</span>
+            </a>
+            <ul class="nav-links">
+                {% block nav_links %}{% endblock %}
+                <li>
+                    <div class="a11y-controls">
+                        <button class="a11y-btn" id="contrastToggle" title="Toggle High Contrast" aria-label="Toggle High Contrast">◐</button>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Toast notifications -->
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+
+    <!-- Main content -->
+    <main id="mainContent" role="main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script>
+        // High contrast toggle
+        document.getElementById('contrastToggle').addEventListener('click', function() {
+            document.body.classList.toggle('high-contrast');
+            this.classList.toggle('active');
+            localStorage.setItem('highContrast', document.body.classList.contains('high-contrast'));
+        });
+        if (localStorage.getItem('highContrast') === 'true') {
+            document.body.classList.add('high-contrast');
+            document.getElementById('contrastToggle').classList.add('active');
+        }
+
+        function showToast(message, type = 'info', duration = 4000) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+    </script>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

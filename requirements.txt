@@ -1,0 +1,28 @@
+# VaaniPariksha Dependencies
+flask==3.1.0
+flask-cors==5.0.1
+python-dotenv==1.0.1
+
+# PDF Processing
+PyMuPDF==1.25.3
+reportlab==4.2.5
+Pillow==11.1.0
+pytesseract==0.3.13
+
+# Voice (offline)
+vosk==0.3.45
+pyttsx3==2.98
+
+# Database (PostgreSQL)
+flask-sqlalchemy==3.1.1
+psycopg2-binary==2.9.10
+
+# Security
+cryptography==44.0.0
+
+# Utilities
+werkzeug==3.1.3
+Flask-Caching==2.3.0
+
+# AWS (S3 upload of PDFs and generated answer sheets)
+boto3==1.35.0

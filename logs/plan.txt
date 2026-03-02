@@ -1,0 +1,167 @@
+VaaniPariksha — Implementation & Completion Plan
+Last updated: 2026-02-28
+
+Overview:
+- VaaniPariksha is a deterministic, voice-driven examination platform for visually impaired students.
+- Core building blocks are already implemented: PDF upload/parsing, exam session management, voice-driven front-end state machine, answer capture, and answer-filled PDF generation.
+- This plan focuses on finishing touches, hardening, deployment, and demo readiness.
+
+--------------------------------------------------
+1. Backend Core & Data Model
+--------------------------------------------------
+- Review and freeze the PostgreSQL schema:
+  - Validate table structures for EXAMS, QUESTIONS, SESSIONS, RESPONSES against the requirements document.
+  - Ensure indexes exist on foreign keys and frequently queried columns (exam_id, session_id, status, created_at).
+- Add database migration tooling (e.g., Flask-Migrate/Alembic) instead of manual schema changes.
+- Implement seed scripts to create a few sample exams and sessions for local/demo use.
+
+--------------------------------------------------
+2. PDF Processing & Question Parsing
+--------------------------------------------------
+- Expand test coverage for the PDF parser:
+  - Test with multiple real exam PDFs (MCQ-heavy, theory-heavy, mixed, scanned with OCR).
+  - Adjust regex patterns for question numbers, options, and sub-questions as needed.
+- Integrate and validate OCR fallback (Tesseract) for scanned PDFs where text extraction fails.
+- Add metrics/logging for parsing:
+  - Per-upload stats: pages, questions detected, types distribution, parse failures.
+  - Persist parsing diagnostics for debugging difficult papers.
+- Build an internal “Parsed Exam Review” screen in the admin dashboard:
+  - Show parsed question list, types, marks, and pages.
+  - Allow examiners to quickly sanity-check the structured output before students use it.
+
+--------------------------------------------------
+3. Voice Pipeline & Exam State Machine
+--------------------------------------------------
+- Complete and verify end-to-end audio pipeline:
+  - Confirm that the front-end `exam.js` recording flow correctly hits `/api/voice/process_audio`.
+  - Verify Vosk STT setup (models, paths, performance) and error handling on the backend.
+  - Make sure large/invalid audio inputs are gracefully rejected and logged.
+- Harden the intent classifier:
+  - Add tests for navigation, control, and confirmation commands, including accented and noisy inputs.
+  - Fine-tune regex patterns for common student phrases (e.g., “I’m done”, “go back”, “how much time left”).
+  - Ensure ambiguous phrases fall back to “answer” instead of mis-triggering commands.
+- Validate state machine behavior:
+  - Exercise all transitions in `exam.js` (WAITING_FOR_START → READING_DESCRIPTION → READING_QUESTION → WAITING_FOR_RESPONSE → CONFIRMING_RESPONSE → COMPLETED).
+  - Confirm crash recovery: hard-refresh mid-exam and ensure the session restores correctly with auto-saved progress.
+  - Verify auto-submit on timeout and corresponding PDF generation.
+
+--------------------------------------------------
+4. Security, Encryption & Privacy
+--------------------------------------------------
+- Implement AES encryption for stored responses as per requirements:
+  - Encrypt answer text at the application level before writing to the database.
+  - Store keys in secure environment variables or a secrets manager (never in source).
+  - Add unit tests to confirm correct encryption/decryption paths.
+- Enforce HTTPS in all real deployments:
+  - Use proper TLS certificates (e.g., Let’s Encrypt) instead of adhoc SSL outside local dev.
+  - Verify secure cookie/session settings and CSRF protection for any non-voice flows.
+- Strengthen privacy and cleanup:
+  - Review `cleanup` utilities to ensure all temporary audio files are deleted after submission or timeout.
+  - Define retention policy for logs and exam data; avoid storing raw audio longer than necessary.
+  - Redact personally identifiable information from logs where possible.
+
+--------------------------------------------------
+5. AWS Deployment (EC2 + RDS + S3)
+--------------------------------------------------
+- Finalize AWS configuration:
+  - Parameterize S3 bucket, RDS endpoint, credentials, and region via environment variables and `aws_config`.
+  - Ensure IAM roles permit EC2 → S3 access, and that RDS is in a private subnet.
+- Containerization and process management:
+  - Add a production-grade WSGI entry (Gunicorn) and an Nginx config for serving Flask + static assets.
+  - Optionally create a Dockerfile and docker-compose for local parity and easier deployment.
+- Deployment automation:
+  - Write a repeatable deployment script or minimal IaC (e.g., Terraform/CloudFormation) for EC2, RDS, and S3 provisioning.
+  - Document SSH, log access, and rollback procedures within budget constraints (~$100 AWS credits).
+
+Detailed AWS execution checklist:
+- **Step 1 — Prepare AWS resources:**
+  - Create an S3 bucket for PDFs (e.g., `vaanipariksha-pdfs`) in the target region.
+  - Provision a PostgreSQL RDS instance (db.t3.micro or similar) in a private subnet with appropriate security groups.
+  - Create an IAM role for the EC2 instance with permissions for S3 read/write on the PDFs bucket.
+
+- **Step 2 — Build and package the app:**
+  - Add a Gunicorn entrypoint (e.g., `gunicorn -w 4 -b 0.0.0.0:5000 run:app`).
+  - Create a production-ready `Dockerfile` (or an install script) that:
+    - Installs system dependencies (Python, Postgres client libs, Tesseract, Vosk models if needed).
+    - Installs Python dependencies from `requirements.txt`.
+    - Configures environment variables via `.env` or systemd/EC2 user data.
+
+- **Step 3 — EC2 setup:**
+  - Launch a t3.micro (or equivalent) EC2 instance in the same VPC as RDS, attaching the S3 IAM role.
+  - Open only required ports in the security group (80/443 for HTTP/HTTPS; restrict 22/SSH to admin IPs).
+  - Deploy the code (git clone or S3/AMI-based) and configure a process manager (systemd or supervisord) to keep Gunicorn running.
+
+- **Step 4 — Nginx + TLS:**
+  - Install and configure Nginx as a reverse proxy to Gunicorn on the EC2 instance.
+  - Obtain TLS certificates using Let’s Encrypt/Certbot and terminate HTTPS at Nginx.
+  - Redirect all HTTP traffic (port 80) to HTTPS (port 443).
+
+- **Step 5 — Wire RDS and S3 into the app:**
+  - Set `DATABASE_URL` or `AWS_RDS_*` env vars so `Config._get_db_uri()` points to the RDS instance.
+  - Set `AWS_DEPLOYMENT=true`, `AWS_S3_BUCKET`, and `AWS_S3_REGION` so `aws_config` uses real S3.
+  - Verify that PDF uploads and generated answer PDFs are uploaded to S3 and that presigned URLs (if used) work.
+
+- **Step 6 — Monitoring and cost checks:**
+  - Enable basic CloudWatch metrics and alarms for EC2 (CPU, status checks) and RDS (CPU, connections, storage).
+  - Periodically review AWS billing to ensure usage stays within the ~$100 credit budget.
+  - Capture application logs either via CloudWatch Logs agent or by shipping log files from the `logs/` directory.
+
+--------------------------------------------------
+6. Frontend, Accessibility & Lockdown UX
+--------------------------------------------------
+- Accessibility audit:
+  - Verify screen reader compatibility for all main flows (upload, dashboard, exam).
+  - Ensure clear spoken feedback for all important events (errors, navigation, status, submission).
+  - Confirm keyboard-only access (where applicable) without breaking the blind-first voice UX.
+- Refine visual layer:
+  - Check contrast, font sizes, and spacing against WCAG guidelines.
+  - Ensure responsive layout for common laptop resolutions used in exam halls.
+- Lockdown behavior:
+  - Test copy/paste, right-click, tab switching, and dev tools detection behaviors on multiple browsers.
+  - Log potential integrity violations for later review (without blocking completion in demo scenarios).
+
+--------------------------------------------------
+7. Observability, Logging & Testing
+--------------------------------------------------
+- Logging:
+  - Standardize structured logging in `backend.utils.logger` for all critical events (PDF upload, parse errors, STT failures, session crashes, submissions).
+  - Ensure logs are written to rotating files in `logs/` and optionally stream to CloudWatch in AWS.
+- Automated tests:
+  - Unit tests for:
+    - PDF parser (question and option detection).
+    - Intent classifier (navigation/control/answer classification).
+    - Session manager (autosave, skip, submit, crash recovery).
+    - Answer generator and mapper (layout mapping for PDFs).
+  - Integration tests for:
+    - Full exam flow: upload → parse → start session → answer → submit → download PDF.
+    - Voice pipeline: simulate STT outputs and verify corresponding actions.
+- Health checks and monitoring:
+  - Add `/health` or similar endpoint for uptime monitoring.
+  - Basic alerts for key failures (e.g., PDF generation failure rate, STT errors, S3 upload failures).
+
+--------------------------------------------------
+8. Hackathon Demo Readiness & Documentation
+--------------------------------------------------
+- Demo flow polish:
+  - Prepare 1–2 curated sample exam PDFs that showcase MCQs, True/False, fill-in-the-blanks, and long answers.
+  - Script the live demo to highlight: upload, parsing summary, recovery from refresh, voice navigation, low-confidence confirmation, status reporting, and final PDF download.
+- Documentation:
+  - Keep `requirements_for_system.md` as the source-of-truth spec and ensure implementation notes stay aligned.
+  - Write a concise `README` with:
+    - System overview.
+    - Local setup commands.
+    - How to run a full exam flow locally.
+    - AWS deployment quickstart.
+- Post-hackathon roadmap (optional but useful):
+  - Multilingual support (models + prompts).
+  - Multi-tenant institution support (per-institute isolation).
+  - Rich analytics dashboards for examiners.
+
+--------------------------------------------------
+Short-Term Focus (Next Steps)
+--------------------------------------------------
+- [ ] Verify and harden the STT/intent/voice pipeline end-to-end with real microphones.
+- [ ] Expand and test PDF parsing with multiple real exam papers; tune patterns.
+- [ ] Implement encryption of responses in the DB and verify cleanup of temp audio.
+- [ ] Containerize and deploy to a single EC2 instance with RDS + S3 integration.
+- [ ] Prepare hackathon demo script and sample exams, and rehearse full flow.

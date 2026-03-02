@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Exam — VaaniPariksha{% endblock %}
+
+{% block nav_links %}
+{# Exam page — no nav links for the student #}
+{% endblock %}
+
+{% block content %}
+<!-- Lockdown banner shown during exam -->
+<script>document.getElementById('lockdownBanner').style.display='';</script>
+
+<div class="container" style="max-width: 1000px; margin-top: 40px; margin-bottom: 40px;">
+    <div class="exam-layout card glass-panel" id="examApp" data-session-id="{{ session_id }}" aria-live="polite">
+
+        <!-- Header: Timer + Quick Stats -->
+        <header class="exam-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <div class="timer-container" style="display: flex; flex-direction: column; align-items: flex-start;">
+                <div id="timerDisplay" class="timer-display">--:--</div>
+                <div style="width: 120px; height: 4px; background: var(--bg-glass); border-radius: 2px; overflow: hidden; margin-top: 4px;">
+                    <div id="timerProgress" style="width: 100%; height: 100%; background: var(--accent-gradient);"></div>
+                </div>
+                <span class="timer-label">Press SPACEBAR to begin the voice exam.</span>
+            </div>
+
+            <div class="stats-badge" style="display: flex; gap: 12px; font-size: 0.9rem; color: var(--text-secondary);">
+                <span>Ans: <b id="answeredCount" style="color: var(--accent-secondary)">0</b></span>
+                <span>Skip: <b id="skippedCount" style="color: var(--accent-warning)">0</b></span>
+                <span>Unans: <b id="unansweredCount" style="color: var(--text-muted)">0</b></span>
+                <span>Total: <b id="totalCount" style="color: var(--text-primary)">0</b></span>
+            </div>
+        </header>
+
+        <!-- Voice Hub -->
+        <section class="voice-indicator glass-panel" id="voiceIndicator" aria-label="Voice status">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+                <button class="mic-btn" id="micBtn" aria-label="Microphone status" style="pointer-events: none;">🎙</button>
+                <div class="sound-waves" id="soundWaves" style="display:none;" aria-hidden="true">
+                    <div class="sound-wave"></div><div class="sound-wave"></div>
+                    <div class="sound-wave"></div><div class="sound-wave"></div><div class="sound-wave"></div>
+                </div>
+            </div>
+            <div class="voice-status-text" id="voiceStatus">
+                Press SPACEBAR to begin. The system will read instructions aloud.
+            </div>
+        </section>
+
+        <!-- Main Exam Content -->
+        <section class="exam-content-area" id="examContentArea"
+                 style="margin-top: 30px; text-align: left; padding: 24px; background: var(--bg-glass-hover); border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 16px; align-items: center;">
+                <span id="questionNumber" class="question-number">Q—</span>
+                <span id="questionType" class="question-type-badge">Question type</span>
+            </div>
+
+            <div id="questionText" class="question-text">
+                Press Spacebar to start the exam. Questions will appear here.
+            </div>
+
+            <div id="mcqOptions" class="mcq-options" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px;"></div>
+
+            <div id="answerArea" class="answer-input-area" style="display: none; margin-bottom: 24px;">
+                <label for="answerInput" class="form-label">Your recorded answer (read-only)</label>
+                <textarea id="answerInput" class="answer-textarea" placeholder="Your voice answer will appear here..." readonly></textarea>
+            </div>
+
+            <div class="nav-controls" style="border-top: 1px solid var(--border-color); padding-top: 24px; margin-top: auto;">
+                <button id="prevBtn" class="btn btn-secondary" disabled aria-disabled="true">← Previous (say "previous question")</button>
+                <button id="skipBtn" class="btn btn-secondary">Skip (say "skip question")</button>
+                <button id="nextBtn" class="btn btn-primary" style="margin-left: auto;">Next (say "next question")</button>
+                <button id="submitBtn" class="btn btn-danger" style="display: none;">Submit (say "submit exam")</button>
+            </div>
+        </section>
+
+        <!-- Confirmation Prompt -->
+        <section id="confirmationPrompt" style="display: none; margin-top: 24px; padding: 20px; background: rgba(255,138,101,0.1); border: 1px solid var(--accent-warning); border-radius: var(--radius-md);">
+            <p id="confirmText" style="font-size: 1.1rem; color: var(--accent-warning); margin-bottom: 16px; font-weight: 600;"></p>
+            <div style="display: flex; gap: 12px; justify-content: center;">
+                <button id="confirmYes" class="btn btn-success">Confirm (or say "Yes")</button>
+                <button id="confirmNo" class="btn btn-danger">Repeat (or say "No")</button>
+            </div>
+        </section>
+
+        <!-- Speed Control -->
+        <section class="speed-control-area glass-panel" style="margin-top: 30px;">
+            <label class="form-label" for="speedSlider">
+                Speech Speed: <span id="speedValue">1x</span>
+                <span style="color: var(--text-muted); font-size: 0.85rem; margin-left: 6px;">(voice commands: "speed up" / "slow down")</span>
+            </label>
+            <input type="range" id="speedSlider" min="0.5" max="2" step="0.25" value="1"
+                   style="width:100%; accent-color: var(--accent-primary);" aria-label="Adjust speech speed">
+        </section>
+
+        <div style="display: none;">
+            <div id="questionNavGrid" class="question-nav-grid"></div>
+            <button id="submitConfirm"></button>
+            <button id="submitCancel"></button>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/audio_recorder.js') }}"></script>
+<script src="{{ url_for('static', filename='js/exam.js') }}"></script>
+{% endblock %}

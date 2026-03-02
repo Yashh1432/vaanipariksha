@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — VaaniPariksha{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top: 40px; padding-bottom: 40px;">
+    <h1 style="font-size: 2rem; font-weight: 800; margin-bottom: 8px;">📊 Admin Dashboard</h1>
+    <p style="color: var(--text-secondary); margin-bottom: 32px;">Monitor exams and sessions in real-time</p>
+
+    <!-- Stats Cards -->
+    <div class="dashboard-grid" id="statsGrid">
+        <div class="card dash-stat-card">
+            <div class="dash-stat-value" id="totalExams">0</div>
+            <div class="dash-stat-label">Total Exams</div>
+        </div>
+        <div class="card dash-stat-card">
+            <div class="dash-stat-value" id="totalSessions">0</div>
+            <div class="dash-stat-label">Total Sessions</div>
+        </div>
+        <div class="card dash-stat-card">
+            <div class="dash-stat-value" id="activeSessions">0</div>
+            <div class="dash-stat-label">Active Sessions</div>
+        </div>
+        <div class="card dash-stat-card">
+            <div class="dash-stat-value" id="completedSessions">0</div>
+            <div class="dash-stat-label">Completed</div>
+        </div>
+    </div>
+
+    <!-- Sessions Table -->
+    <div class="card">
+        <div class="card-header">
+            <h3 class="card-title">📋 Exam Sessions</h3>
+            <p class="card-subtitle">All sessions across exams</p>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table" id="sessionsTable">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Exam</th>
+                        <th>Status</th>
+                        <th>Progress</th>
+                        <th>Time Left</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="sessionsBody">
+                    <tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:40px;">Loading sessions...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Exams List -->
+    <div class="card" style="margin-top: 24px;">
+        <div class="card-header">
+            <h3 class="card-title">📚 Uploaded Exams</h3>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Questions</th>
+                        <th>Duration</th>
+                        <th>Uploaded</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="examsBody">
+                    <tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:40px;">Loading exams...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

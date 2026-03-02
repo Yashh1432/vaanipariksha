@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.idea/
+.vscode/
+generated_pdfs/
+uploads/
+temp_audio/
+*.log
