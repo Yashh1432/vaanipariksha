@@ -6,19 +6,18 @@ import uuid
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, current_app
 from werkzeug.utils import secure_filename
-from backend.database.db import db
+from backend.database.db import get_db
 from backend.models.exam import Exam
 from backend.models.question import Question
 from backend.services.pdf_processor.validator import validate_pdf, PDFValidationError
 from backend.services.pdf_processor.extractor import extract_text_from_pdf
 from backend.services.pdf_processor.parser import parse_questions
+from backend.database.gridfs_utils import save_file_to_gridfs
 
 upload_bp = Blueprint('upload', __name__)
 
-
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in current_app.config.get('ALLOWED_EXTENSIONS', {'pdf'})
-
 
 @upload_bp.route('/upload', methods=['POST'])
 def upload_pdf():
@@ -33,7 +32,7 @@ def upload_pdf():
     if not allowed_file(file.filename):
         return jsonify({'error': 'Invalid file type. Only PDF files are accepted.'}), 400
 
-    # Save uploaded file
+    # Save uploaded file temporarily to processing folder
     filename = secure_filename(file.filename)
     unique_filename = f'{uuid.uuid4().hex}_{filename}'
     upload_folder = current_app.config['UPLOAD_FOLDER']
@@ -57,6 +56,15 @@ def upload_pdf():
                 'pages': validation.get('page_count', 0),
             }), 422
 
+        # ── Save original PDF to GridFS for persistence ──────────────
+        final_file_path = file_path
+        try:
+            with open(file_path, 'rb') as f:
+                gridfs_id = save_file_to_gridfs(f, unique_filename, content_type='application/pdf')
+                final_file_path = f"gridfs://{gridfs_id}"
+        except Exception as e:
+            current_app.logger.warning(f"Failed to save PDF to GridFS: {e}")
+
         # Get optional exam settings from form
         exam_title = request.form.get('title', filename.replace('.pdf', '').replace('_', ' '))
         duration = int(request.form.get('duration', 60))
@@ -72,18 +80,20 @@ def upload_pdf():
             description=description,
             subject_code=subject_code,
             original_filename=filename,
-            file_path=file_path,
+            file_path=final_file_path,
             total_questions=len(parsed_questions),
             total_marks=total_marks,
             duration_minutes=duration,
             status='parsed',
             parsed_at=datetime.now(timezone.utc),
         )
-        db.session.add(exam)
-        db.session.flush()  # Get exam.id before inserting questions
+        db = get_db()
+        db.exams.insert_one(exam.to_dict())
 
         # Insert question records with deterministic order index
+        questions_to_insert = []
         order_counter = 0
+        
         for pq in parsed_questions:
             question = Question(
                 exam_id=exam.id,
@@ -96,12 +106,11 @@ def upload_pdf():
             )
             if pq.get('options'):
                 question.options = pq['options']
-            # Correct answer provided in PDF (e.g. answer key exams) — stored but never sent to students
+            # Correct answer provided in PDF
             if pq.get('correct_answer'):
                 question.correct_answer = pq['correct_answer']
 
-            db.session.add(question)
-            db.session.flush()  # Get question.id for sub-questions
+            questions_to_insert.append(question.to_dict(include_correct_answer=True))
             order_counter += 1
 
             # Add sub-questions
@@ -116,10 +125,11 @@ def upload_pdf():
                     parent_question_id=question.id,
                     sub_label=sq.get('label'),
                 )
-                db.session.add(sub_q)
+                questions_to_insert.append(sub_q.to_dict())
                 sub_order += 1
 
-        db.session.commit()
+        if questions_to_insert:
+            db.questions.insert_many(questions_to_insert)
 
         # ── Upload original PDF to S3 (if AWS_DEPLOYMENT=true) ──────────────
         s3_file_path = None
@@ -129,9 +139,13 @@ def upload_pdf():
                 s3_file_path = upload_exam_pdf_to_s3(file_path, unique_filename)
                 if s3_file_path and s3_file_path != file_path:
                     exam.file_path = s3_file_path  # store S3 key in DB
-                    db.session.commit()
+                    db.exams.update_one({'id': exam.id}, {'$set': {'file_path': s3_file_path}})
         except Exception as s3_err:
             current_app.logger.warning(f'S3 upload of source PDF skipped: {s3_err}')
+
+        # Clean local temporary file as it's now in GridFS / S3
+        if os.path.exists(file_path):
+            os.remove(file_path)
 
         return jsonify({
             'success': True,
@@ -157,3 +171,4 @@ def _get_type_summary(questions):
         t = q['type']
         types[t] = types.get(t, 0) + 1
     return types
+

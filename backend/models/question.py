@@ -4,58 +4,44 @@ Question model — represents a parsed question from an exam PDF.
 import uuid
 import json
 from datetime import datetime, timezone
-from backend.database.db import db
 
+class Question:
+    def __init__(self, **kwargs):
+        self.id = kwargs.get('id', str(uuid.uuid4()))
+        self._id = self.id
+        self.exam_id = kwargs.get('exam_id')
 
-class Question(db.Model):
-    __tablename__ = 'questions'
+        self.question_number = kwargs.get('question_number')
+        self.question_order_index = kwargs.get('question_order_index', 0)
 
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    exam_id = db.Column(db.String(36), db.ForeignKey('exams.id'), nullable=False, index=True)
+        self.question_text = kwargs.get('question_text')
+        self.question_type = kwargs.get('question_type')
 
-    # question_number is human-facing (from the PDF: "1", "2" …)
-    question_number = db.Column(db.Integer, nullable=False)
-    # question_order_index is the absolute insertion order (0-based) for deterministic sorting.
-    # For top-level questions it mirrors question_number; for sub-questions it encodes position.
-    question_order_index = db.Column(db.Integer, nullable=False, default=0)
+        self.marks = kwargs.get('marks')
 
-    question_text = db.Column(db.Text, nullable=False)
-    question_type = db.Column(db.String(20), nullable=False)
-    # question_type values: mcq | fill_blank | true_false | short_answer | long_answer
+        self.parent_question_id = kwargs.get('parent_question_id')
+        self.sub_label = kwargs.get('sub_label')
 
-    marks = db.Column(db.Integer, nullable=True)
+        self.options_json = kwargs.get('options_json')
+        if 'options' in kwargs:
+            self.options = kwargs['options']
+            
+        self.correct_answer = kwargs.get('correct_answer')
 
-    parent_question_id = db.Column(db.String(36), db.ForeignKey('questions.id'), nullable=True)
-    sub_label = db.Column(db.String(10), nullable=True)   # e.g. "a", "b", "i", "ii"
+        self.page_number = kwargs.get('page_number')
+        self.position_json = kwargs.get('position_json')
+        if 'position' in kwargs:
+            self.position = kwargs['position']
 
-    # MCQ-specific: stores [{"label": "A", "text": "..."}, ...]
-    options_json = db.Column(db.Text, nullable=True)
-    # Correct answer key — for MCQ this is the option label ("A"/"B"…),
-    # remaining types can store model/expected answer for reference (faculty use only, NOT exposed to students).
-    correct_answer = db.Column(db.Text, nullable=True)
+        self.created_at = kwargs.get('created_at', datetime.now(timezone.utc))
 
-    # Position metadata from PDF extraction for accurate answer PDF re-construction
-    page_number = db.Column(db.Integer, nullable=True)
-    position_json = db.Column(db.Text, nullable=True)  # JSON {x, y, width, height}
-
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-
-    # Relationships
-    sub_questions = db.relationship(
-        'Question',
-        backref=db.backref('parent', remote_side=[id]),
-        lazy=True,
-        cascade='all, delete-orphan',
-        order_by='Question.question_order_index',
-    )
-    responses = db.relationship('Response', backref='question', lazy=True, cascade='all, delete-orphan')
-
-    # ---- Property helpers ----
+        # These are usually populated by queries or left empty
+        self.sub_questions = kwargs.get('sub_questions', [])
 
     @property
     def options(self):
         if self.options_json:
-            return json.loads(self.options_json)
+            return json.loads(self.options_json) if isinstance(self.options_json, str) else self.options_json
         return []
 
     @options.setter
@@ -65,19 +51,19 @@ class Question(db.Model):
     @property
     def position(self):
         if self.position_json:
-            return json.loads(self.position_json)
+            return json.loads(self.position_json) if isinstance(self.position_json, str) else self.position_json
         return None
 
     @position.setter
     def position(self, value):
         self.position_json = json.dumps(value) if value else None
 
+    @classmethod
+    def from_dict(cls, data):
+        if not data: return None
+        return cls(**data)
+
     def to_dict(self, include_correct_answer=False):
-        """
-        Serialise to dict.  By default `correct_answer` is OMITTED to prevent
-        accidental exposure via the student-facing API.
-        Pass include_correct_answer=True only from admin/internal paths.
-        """
         data = {
             'id': self.id,
             'exam_id': self.exam_id,
@@ -88,9 +74,10 @@ class Question(db.Model):
             'marks': self.marks,
             'options': self.options,
             'sub_label': self.sub_label,
-            'sub_questions': [sq.to_dict() for sq in self.sub_questions],
+            'sub_questions': [sq.to_dict() if hasattr(sq, 'to_dict') else sq for sq in self.sub_questions],
             'page_number': self.page_number,
         }
         if include_correct_answer:
             data['correct_answer'] = self.correct_answer
         return data
+

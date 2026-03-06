@@ -159,7 +159,8 @@ async function beginExam() {
     summaryEnroll.textContent  = enrollment;
     startExamBtn.style.display = '';
 
-    const examId = examIdInput.value.trim();
+    const urlParams = new URLSearchParams(window.location.search);
+    const examId = urlParams.get('exam') || '';
     if (!examId) {
         await speak(`Thank you ${studentName}. No exam is currently assigned. Please wait for the examiner to share your exam link.`);
         voiceStatus.textContent = 'Waiting for examiner to assign an exam.';

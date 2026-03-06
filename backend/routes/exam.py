@@ -3,7 +3,8 @@ Exam Routes — session management, answer saving, progress, and PDF generation.
 """
 import os
 from flask import Blueprint, request, jsonify, current_app, send_file
-from backend.database.db import db
+from backend.database.db import get_db
+from backend.database.gridfs_utils import save_file_to_gridfs, get_file_from_gridfs
 from backend.models.exam import Exam
 from backend.models.question import Question
 from backend.models.session import ExamSession
@@ -17,7 +18,6 @@ from backend.extensions import cache
 
 exam_bp = Blueprint('exam', __name__)
 
-
 @exam_bp.route('/exam/start', methods=['POST'])
 def start_exam():
     """Start a new exam session."""
@@ -29,16 +29,21 @@ def start_exam():
     if not exam_id:
         return jsonify({'error': 'exam_id is required.'}), 400
 
-    exam = Exam.query.get(exam_id)
-    if not exam:
+    db = get_db()
+    exam_doc = db.exams.find_one({'id': exam_id})
+    if not exam_doc:
         return jsonify({'error': 'Exam not found.'}), 404
+    exam = Exam.from_dict(exam_doc)
 
     # Check for existing active session (crash recovery)
-    existing = ExamSession.query.filter_by(
-        exam_id=exam_id, student_name=student_name
-    ).filter(ExamSession.status.in_(['active', 'crashed'])).first()
+    existing_doc = db.sessions.find_one({
+        'exam_id': exam_id, 
+        'student_name': student_name,
+        'status': {'$in': ['active', 'crashed']}
+    })
 
-    if existing:
+    if existing_doc:
+        existing = ExamSession.from_dict(existing_doc)
         # Recover session
         SessionManager.recover_session(existing.id)
         return jsonify({
@@ -62,25 +67,27 @@ def start_exam():
         'recovered': False,
     }), 201
 
-
 @exam_bp.route('/exam/<session_id>/questions', methods=['GET'])
 @cache.cached(timeout=60, query_string=True)
 def get_questions(session_id):
     """Get all questions for an exam session."""
-    session = ExamSession.query.get(session_id)
-    if not session:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    if not session_doc:
         return jsonify({'error': 'Session not found.'}), 404
+    session = ExamSession.from_dict(session_doc)
 
-    questions = Question.query.filter_by(
-        exam_id=session.exam_id,
-        parent_question_id=None
-    ).order_by(Question.question_number).all()
+    questions_docs = list(db.questions.find({
+        'exam_id': session.exam_id,
+        'parent_question_id': None
+    }).sort('question_number', 1))
 
     # Get response statuses
     statuses = ProgressTracker.get_question_statuses(session_id)
 
     question_list = []
-    for q in questions:
+    for q_doc in questions_docs:
+        q = Question.from_dict(q_doc)
         q_dict = q.to_dict()
         q_status = statuses.get(q.id, {})
         q_dict['answer_status'] = q_status.get('status', 'unanswered')
@@ -92,13 +99,15 @@ def get_questions(session_id):
         'current_index': session.current_question_index,
     })
 
-
 @exam_bp.route('/exam/<session_id>/answer', methods=['POST'])
 def save_answer(session_id):
     """Save an answer for a question."""
-    session = ExamSession.query.get(session_id)
-    if not session:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    if not session_doc:
         return jsonify({'error': 'Session not found.'}), 404
+    session = ExamSession.from_dict(session_doc)
+    
     if session.status != 'active':
         return jsonify({'error': 'Session is not active.'}), 400
 
@@ -122,7 +131,6 @@ def save_answer(session_id):
         'response': response.to_dict(),
     })
 
-
 @exam_bp.route('/exam/<session_id>/skip', methods=['POST'])
 def skip_question(session_id):
     """Skip a question."""
@@ -135,7 +143,6 @@ def skip_question(session_id):
     SessionManager.skip_question(session_id, question_id)
     return jsonify({'success': True})
 
-
 @exam_bp.route('/exam/<session_id>/progress', methods=['GET'])
 def get_progress(session_id):
     """Get progress for an exam session."""
@@ -143,7 +150,6 @@ def get_progress(session_id):
     if not progress:
         return jsonify({'error': 'Session not found.'}), 404
     return jsonify(progress)
-
 
 @exam_bp.route('/exam/<session_id>/navigate', methods=['POST'])
 def navigate(session_id):
@@ -154,7 +160,6 @@ def navigate(session_id):
 
     SessionManager.update_progress(session_id, current_index=index, time_remaining=time_remaining)
     return jsonify({'success': True, 'current_index': index})
-
 
 @exam_bp.route('/exam/<session_id>/autosave', methods=['POST'])
 def autosave(session_id):
@@ -170,22 +175,28 @@ def autosave(session_id):
         return jsonify({'success': True, 'auto_saved': True})
     return jsonify({'error': 'Session not found.'}), 404
 
-
 @exam_bp.route('/exam/<session_id>/submit', methods=['POST'])
 def submit_exam(session_id):
     """Submit exam and generate answer PDF, then upload to S3."""
-    session = ExamSession.query.get(session_id)
-    if not session:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    if not session_doc:
         return jsonify({'error': 'Session not found.'}), 404
+    session = ExamSession.from_dict(session_doc)
 
     # Get exam and questions
-    exam = Exam.query.get(session.exam_id)
-    questions = Question.query.filter_by(
-        exam_id=exam.id, parent_question_id=None
-    ).order_by(Question.question_order_index).all()
+    exam_doc = db.exams.find_one({'id': session.exam_id})
+    exam = Exam.from_dict(exam_doc)
+    
+    questions_docs = list(db.questions.find({
+        'exam_id': exam.id, 
+        'parent_question_id': None
+    }).sort('question_order_index', 1))
+    questions = [Question.from_dict(qd) for qd in questions_docs]
 
     # Get responses
-    responses = Response.query.filter_by(session_id=session_id).all()
+    responses_docs = list(db.responses.find({'session_id': session_id}))
+    responses = [Response.from_dict(rd) for rd in responses_docs]
 
     # Prepare data
     exam_data = prepare_exam_data(exam, questions)
@@ -199,6 +210,16 @@ def submit_exam(session_id):
 
     generate_answer_pdf(exam_data, response_map, output_path)
 
+    # ── Upload answer PDF to GridFS for persistence ──────────────
+    final_pdf_path = output_path
+    try:
+        with open(output_path, 'rb') as f:
+            gridfs_id = save_file_to_gridfs(f, pdf_filename, content_type='application/pdf')
+            final_pdf_path = f"gridfs://{gridfs_id}"
+    except Exception as e:
+        current_app.logger.warning(f"Failed to save PDF to GridFS: {e}")
+
+
     # Upload to S3 if AWS is enabled
     s3_url = None
     try:
@@ -209,11 +230,15 @@ def submit_exam(session_id):
         pass
 
     # Update session
-    session.generated_pdf_path = s3_url or output_path
+    session.generated_pdf_path = s3_url or final_pdf_path
+    db.sessions.update_one({'id': session_id}, {'$set': {'generated_pdf_path': session.generated_pdf_path}})
+    
     SessionManager.complete_session(session_id)
 
-    # Cleanup temp audio
+    # Cleanup temp resources
     delete_temp_audio(current_app.config['TEMP_AUDIO_FOLDER'])
+    if os.path.exists(output_path):
+        os.remove(output_path)
 
     return jsonify({
         'success': True,
@@ -222,15 +247,17 @@ def submit_exam(session_id):
         's3_url': s3_url,
     })
 
-
 @exam_bp.route('/exam/<session_id>/download', methods=['GET'])
 def download_pdf(session_id):
-    """Download the generated answer PDF (local or via S3 presigned URL)."""
+    """Download the generated answer PDF (local, GridFS, or via S3 presigned URL)."""
     from flask import redirect as flask_redirect
-    session = ExamSession.query.get(session_id)
-    if not session or not session.generated_pdf_path:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    
+    if not session_doc or not session_doc.get('generated_pdf_path'):
         return jsonify({'error': 'No PDF available for download.'}), 404
-
+        
+    session = ExamSession.from_dict(session_doc)
     pdf_path = session.generated_pdf_path
 
     # ── S3 path → generate presigned URL and redirect ────────────────────
@@ -246,6 +273,20 @@ def download_pdf(session_id):
             current_app.logger.error(f'S3 presigned URL error: {e}')
         return jsonify({'error': 'Could not generate S3 download link.'}), 500
 
+    # ── GridFS path ────────────────────────────────────────────────────────
+    if pdf_path.startswith('gridfs://'):
+        gridfs_id = pdf_path.replace('gridfs://', '')
+        file_obj = get_file_from_gridfs(gridfs_id)
+        if not file_obj:
+            return jsonify({'error': 'PDF file not found in GridFS.'}), 404
+        
+        return send_file(
+            file_obj,
+            as_attachment=True,
+            download_name=f'VaaniPariksha_Answers_{session_id[:8]}.pdf',
+            mimetype='application/pdf'
+        )
+
     # ── Local file ────────────────────────────────────────────────────────
     if not os.path.exists(pdf_path):
         return jsonify({'error': 'PDF file not found on disk.'}), 404
@@ -257,10 +298,13 @@ def download_pdf(session_id):
         mimetype='application/pdf'
     )
 
-
 @exam_bp.route('/exams', methods=['GET'])
 @cache.cached(timeout=60, query_string=True)
 def list_exams():
     """List all exams."""
-    exams = Exam.query.order_by(Exam.created_at.desc()).all()
-    return jsonify({'exams': [e.to_dict() for e in exams]})
+    db = get_db()
+    exams_docs = list(db.exams.find().sort('created_at', -1))
+    
+    return jsonify({'exams': [Exam.from_dict(e).to_dict() for e in exams_docs]})
+
+

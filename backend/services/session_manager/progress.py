@@ -2,6 +2,7 @@
 Progress Tracker — tracks answered, skipped, and unanswered question counts.
 """
 from backend.models.response import Response
+from backend.database.db import get_db
 
 
 class ProgressTracker:
@@ -10,11 +11,12 @@ class ProgressTracker:
     @staticmethod
     def get_counts(session_id):
         """Get answer status counts for a session."""
-        responses = Response.query.filter_by(session_id=session_id).all()
+        db = get_db()
+        responses = list(db.responses.find({'session_id': session_id}))
 
-        answered = sum(1 for r in responses if r.status == 'answered')
-        skipped = sum(1 for r in responses if r.status == 'skipped')
-        unanswered = sum(1 for r in responses if r.status == 'unanswered')
+        answered = sum(1 for r in responses if r.get('status') == 'answered')
+        skipped = sum(1 for r in responses if r.get('status') == 'skipped')
+        unanswered = sum(1 for r in responses if r.get('status') == 'unanswered')
 
         return {
             'answered': answered,
@@ -41,14 +43,16 @@ class ProgressTracker:
     @staticmethod
     def get_question_statuses(session_id):
         """Get status of each question in order."""
-        responses = Response.query.filter_by(session_id=session_id).all()
+        db = get_db()
+        responses = list(db.responses.find({'session_id': session_id}))
 
         statuses = {}
         for r in responses:
-            statuses[r.question_id] = {
-                'status': r.status,
-                'has_answer': r.answer_text is not None and r.answer_text != '',
-                'confidence': r.confidence_score,
+            statuses[r['question_id']] = {
+                'status': r.get('status', 'unanswered'),
+                'has_answer': r.get('answer_text') is not None and r.get('answer_text') != '',
+                'confidence': r.get('confidence_score'),
             }
 
         return statuses
+

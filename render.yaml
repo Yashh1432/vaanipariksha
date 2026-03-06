@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: vaanipariksha-backend
+    env: docker
+    region: singapore
+    plan: free
+    dockerCommand: "gunicorn -w 1 --threads 2 -b 0.0.0.0:$PORT 'backend.app:create_app()'"
+    envVars:
+      - key: MONGO_URI
+        sync: false # User needs to set this manually
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+    healthCheckPath: /api/admin/stats

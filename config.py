@@ -11,22 +11,14 @@ class Config:
     """Base configuration."""
     SECRET_KEY = os.environ.get('SECRET_KEY', 'vaanipariksha-dev-secret-key-change-in-prod')
 
-    # Database: AWS RDS if configured, else local PostgreSQL
+    # Database: MongoDB URI
     @staticmethod
     def _get_db_uri():
-        if os.environ.get('DATABASE_URL'):
-            return os.environ['DATABASE_URL']
-        rds_host = os.environ.get('AWS_RDS_HOST')
-        if rds_host:
-            rds_user = os.environ.get('AWS_RDS_USER', 'postgres')
-            rds_pass = os.environ.get('AWS_RDS_PASSWORD', '')
-            rds_port = os.environ.get('AWS_RDS_PORT', '5432')
-            rds_db = os.environ.get('AWS_RDS_DB', 'vaanipariksha_db')
-            return f'postgresql://{rds_user}:{rds_pass}@{rds_host}:{rds_port}/{rds_db}'
-        return 'postgresql://postgres:postgres@localhost:5432/vaanipariksha_db'
+        if os.environ.get('MONGO_URI'):
+            return os.environ['MONGO_URI']
+        return 'mongodb://localhost:27017/vaanipariksha_db'
 
-    SQLALCHEMY_DATABASE_URI = _get_db_uri.__func__()
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    MONGO_URI = _get_db_uri.__func__()
 
     # Upload settings
     MAX_CONTENT_LENGTH = int(os.environ.get('MAX_CONTENT_LENGTH', 52428800))  # 50MB

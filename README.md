@@ -1,56 +1,47 @@
-# VaaniPariksha
+# VaaniPariksha — Voice-Based Examination Platform
 
-VaaniPariksha is an AI-powered, deterministic, fully voice-driven examination platform designed specifically for visually impaired students. It allows students to take exams completely independently without relying on scribes, while ensuring institutional-grade integrity, security, and a seamless audial experience.
+VaaniPariksha is a specialized voice-driven examination platform designed for visually impaired students. It uses a purely deterministic state machine with offline speech-to-text (Vosk) and text-to-speech (Web Speech API) to conduct exams with maximum accessibility and zero hallucinations.
 
-## Core Capabilities
-- **Complete Voice Control:** Students can start the exam, navigate through questions, request repeats, pause, answer, and submit using offline voice commands.
-- **Intelligent Parser:** Reconstructs uploaded PDF question papers into interactive exam models supporting multiple-choice, subjective, and true/false questions.
-- **Answer PDF Generation:** Transcribes the recorded audio commands logically and generates an answer-filled PDF replicating the actual exam design.
-- **Separate Examiner Board:** A dedicated portal for examiners to upload questions, monitor active sessions, and download graded PDFs for manual evaluation.
-- **Crash Recovery & Auto-save:** The session logic automatically tracks skipped vs answered statuses and securely backs them up to database continuously to recover smoothly from crashes.
-- **Absolute Privacy (No Generative AI logic during exams):** Answers are safely processed without sending the responses to public LLMs or modifying question intents, ensuring rigorous testing environments.
+## Key Features
+*   **Fully Voice Driven:** 100% of the exam experience for the student is conducted via voice.
+*   **Offline STT:** Uses Vosk for privacy-focused, offline speech processing.
+*   **Role-Split Architecture:** Distinct student (voice-only) and examiner (dashboard) interfaces.
+*   **PDF Generation:** Automatically generates answer sheets mapping student voice responses to standard forms for examiners.
+*   **Crash Recovery:** Auto-saves progress to MongoDB. Students can easily recover crashed exams.
 
-## Tech Stack
-- **Backend Framework:** Python Flask
-- **Speech Engine:** Vosk API (Offline Speech-to-Text), `pyttsx3` (Offline Text-to-Speech)
-- **Document Processing:** PyMuPDF (PDF Parser), ReportLab (PDF Generation), Tesseract (OCR Fallback)
-- **Storage & Infrastructure:** Amazon EC2, Amazon RDS (PostgreSQL), Amazon S3
-- **Frontend Core:** Vanilla HTML JS + CSS, optimized for screen-reader compatibility and keyboard usability.
+## Deployment Architecture 
 
-## Prerequisites
-- Python 3.10+
-- Vosk Language Model (installed in the project root or system path)
-- AWS Credentials configured (if aiming to run cloud-sync features)
-- PostgreSQL database
+Currently configured for:
+1.  **Frontend (Vercel):** The UI is refactored into a fully static decoupled web application placed in `frontend/public`. The `vercel.json` automatically redirects all `/api` calls to the Render backend.
+2.  **Backend (Render Web Service):** The Flask application is wrapped in a `Dockerfile` to support heavy system-level dependencies like `espeak` and Vosk. 
+3.  **Database (MongoDB Atlas):** Application models (`Exam`, `Question`, `Session`, `Response`) and generated PDFs (via GridFS) are stored persistently in MongoDB.
 
-## Installation & Setup
+### Vercel Deployment
+Simply connect this repository to Vercel. Vercel will automatically read `vercel.json` and deploy the `frontend/public/` directory as a static site.
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/Yashh1432/VaaniPariksha.git
-   cd VaaniPariksha
-   ```
+> **Note:** Make sure to update the Vercel rewrite `destination` in `vercel.json` with your actual Render backend URL once the Render app is deployed.
 
-2. **Create a virtual environment and install dependencies:**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+### Render Deployment
+Connect this repository to Render and deploy using the `render.yaml` configuration (Infrastructure as Code) or point it manually to the provided `Dockerfile`. Render will automatically pull the Vosk language model and set up the Gunicorn server.
 
-3. **Configure Environment Variables:**
-   Rename `.env.example` to `.env` and fill out your PostgreSQL credentials and AWS API keys:
-   ```env
-   DB_HOST=your-rds-endpoint
-   DB_USER=your-db-user
-   ...
-   ```
+### Environment Variables
+For your deployment, you must set these environment variables (in Render):
+*   `MONGO_URI` (Required for database operations. Your MongoDB Atlas connection string).
+*   `SECRET_KEY` (Flask generic secret key).
+*   `ENCRYPTION_KEY` (For encrypting database data).
 
-4. **Run the Application:**
-   ```bash
-   python run.py
-   ```
-   The application will be accessible at `http://localhost:5000`.
+## Development Setup
 
-## Architecture Note
-This project employs a robust state machine mechanism handling various exam states (Question Reading, Paused, Awaiting Answer Confirmation). It is deterministic, rule-based, and relies wholly on offline tools for evaluation capture.
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Add Vosk Model
+# Download the model from https://alphacephei.com/vosk/models and extract it to models_vosk/vosk-model-small-en-us-0.15
+
+# 3. Add your MONGO_URI string to .env
+# MONGO_URI="mongodb+srv://<username>:<password>@cluster.mongodb.net/vaanipariksha_db"
+
+# 4. Start Server
+python backend/app.py
+```

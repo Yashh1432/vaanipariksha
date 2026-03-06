@@ -8,6 +8,7 @@ from backend.services.voice_engine.commands import CommandProcessor
 from backend.services.session_manager.state import SessionManager
 from backend.models.session import ExamSession
 from backend.models.question import Question
+from backend.database.db import get_db
 
 voice_bp = Blueprint('voice', __name__)
 
@@ -34,9 +35,11 @@ def process_audio_command():
     if not session_id:
         return jsonify({'error': 'session_id is required.'}), 400
 
-    session = ExamSession.query.get(session_id)
-    if not session:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    if not session_doc:
         return jsonify({'error': 'Session not found.'}), 404
+    session = ExamSession.from_dict(session_doc)
 
     audio_file = request.files['audio']
     
@@ -76,10 +79,10 @@ def process_audio_command():
             })
 
         # 2. Build session state
-        total_questions = Question.query.filter_by(
-            exam_id=session.exam_id,
-            parent_question_id=None
-        ).count()
+        total_questions = db.questions.count_documents({
+            'exam_id': session.exam_id,
+            'parent_question_id': None
+        })
 
         session_state = {
             'total_questions': total_questions,
@@ -128,15 +131,17 @@ def process_voice_command():
     if not session_id:
         return jsonify({'error': 'session_id is required.'}), 400
 
-    session = ExamSession.query.get(session_id)
-    if not session:
+    db = get_db()
+    session_doc = db.sessions.find_one({'id': session_id})
+    if not session_doc:
         return jsonify({'error': 'Session not found.'}), 404
+    session = ExamSession.from_dict(session_doc)
 
     # Get total questions
-    total_questions = Question.query.filter_by(
-        exam_id=session.exam_id,
-        parent_question_id=None
-    ).count()
+    total_questions = db.questions.count_documents({
+        'exam_id': session.exam_id,
+        'parent_question_id': None
+    })
 
     # Build session state for command processor
     session_state = {
@@ -175,9 +180,11 @@ def format_question_for_speech():
     from backend.services.voice_engine.tts import TTSEngine
     tts = TTSEngine()
 
-    question = Question.query.get(question_id)
-    if not question:
+    db = get_db()
+    question_doc = db.questions.find_one({'id': question_id})
+    if not question_doc:
         return jsonify({'error': 'Question not found.'}), 404
+    question = Question.from_dict(question_doc)
 
     # Format for speech
     q_dict = question.to_dict()
@@ -187,3 +194,4 @@ def format_question_for_speech():
         'speech_text': speech_text,
         'question': q_dict,
     })
+

@@ -19,7 +19,8 @@
     'use strict';
 
     // ===================== CONSTANTS =====================
-    const SESSION_ID = document.getElementById('examApp').dataset.sessionId;
+    const urlParams = new URLSearchParams(window.location.search);
+    const SESSION_ID = urlParams.get('session_id') || document.getElementById('examApp').dataset.sessionId;
     const CONFIDENCE_THRESHOLD = 0.7;
     const AUTO_SAVE_INTERVAL_MS = 30000;
 

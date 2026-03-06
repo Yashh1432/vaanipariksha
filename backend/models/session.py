@@ -4,73 +4,56 @@ ExamSession model — represents a student's exam session.
 import uuid
 import json
 from datetime import datetime, timezone
-from backend.database.db import db
 
+class ExamSession:
+    def __init__(self, **kwargs):
+        self.id = kwargs.get('id', str(uuid.uuid4()))
+        self._id = self.id
+        self.exam_id = kwargs.get('exam_id')
 
-class ExamSession(db.Model):
-    __tablename__ = 'sessions'
+        self.student_name = kwargs.get('student_name', 'Student')
+        self.student_id = kwargs.get('student_id')
 
-    id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    exam_id = db.Column(db.String(36), db.ForeignKey('exams.id'), nullable=False, index=True)
+        self.current_question_index = kwargs.get('current_question_index', 0)
+        self.status = kwargs.get('status', 'active')
 
-    student_name = db.Column(db.String(255), nullable=False, default='Student')
-    # student_id can be a roll number / institutional ID for de-duplication
-    student_id = db.Column(db.String(100), nullable=True, index=True)
+        self.start_time = kwargs.get('start_time', datetime.now(timezone.utc))
+        self.end_time = kwargs.get('end_time')
 
-    current_question_index = db.Column(db.Integer, default=0)
-    status = db.Column(db.String(20), default='active', nullable=False)
-    # status lifecycle: active → paused → active → completed | crashed
+        self.paused_at = kwargs.get('paused_at')
+        self.paused_duration_seconds = kwargs.get('paused_duration_seconds', 0)
 
-    start_time = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    end_time = db.Column(db.DateTime, nullable=True)
+        self.time_remaining_seconds = kwargs.get('time_remaining_seconds')
+        self.tts_rate = kwargs.get('tts_rate', 150)
 
-    # Pause tracking — kept so the timer is accurate after resume
-    paused_at = db.Column(db.DateTime, nullable=True)
-    paused_duration_seconds = db.Column(db.Integer, default=0)  # cumulative paused time
+        self.answered_count = kwargs.get('answered_count', 0)
+        self.skipped_count = kwargs.get('skipped_count', 0)
+        self.unanswered_count = kwargs.get('unanswered_count', 0)
 
-    time_remaining_seconds = db.Column(db.Integer, nullable=True)
-    tts_rate = db.Column(db.Integer, default=150)
+        self.state_snapshot_json = kwargs.get('state_snapshot_json')
+        if 'state_snapshot' in kwargs:
+            self.state_snapshot = kwargs['state_snapshot']
 
-    # Progress counters (cached for fast API response; always re-synced from DB on recovery)
-    answered_count = db.Column(db.Integer, default=0)
-    skipped_count = db.Column(db.Integer, default=0)
-    unanswered_count = db.Column(db.Integer, default=0)
+        self.generated_pdf_path = kwargs.get('generated_pdf_path')
 
-    # Session state snapshot for crash recovery (JSON)
-    state_snapshot_json = db.Column(db.Text, nullable=True)
-
-    # Generated PDF
-    generated_pdf_path = db.Column(db.String(512), nullable=True)
-
-    created_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc))
-    updated_at = db.Column(db.DateTime, default=lambda: datetime.now(timezone.utc),
-                           onupdate=lambda: datetime.now(timezone.utc))
-    last_auto_save = db.Column(db.DateTime, nullable=True)
-
-    # Relationships
-    responses = db.relationship('Response', backref='session', lazy=True, cascade='all, delete-orphan')
+        self.created_at = kwargs.get('created_at', datetime.now(timezone.utc))
+        self.updated_at = kwargs.get('updated_at', datetime.now(timezone.utc))
+        self.last_auto_save = kwargs.get('last_auto_save')
 
     @property
     def state_snapshot(self):
         if self.state_snapshot_json:
-            return json.loads(self.state_snapshot_json)
+            return json.loads(self.state_snapshot_json) if isinstance(self.state_snapshot_json, str) else self.state_snapshot_json
         return None
 
     @state_snapshot.setter
     def state_snapshot(self, value):
         self.state_snapshot_json = json.dumps(value) if value else None
 
-    def recalculate_counters(self):
-        """
-        Recalculate answered / skipped / unanswered from the live Response rows.
-        Call this after crash-recovery to guarantee counter accuracy instead of
-        trusting the potentially stale snapshot values.
-        """
-        from backend.models.response import Response  # local import to avoid circular dep
-        all_responses = Response.query.filter_by(session_id=self.id).all()
-        self.answered_count = sum(1 for r in all_responses if r.status == 'answered')
-        self.skipped_count = sum(1 for r in all_responses if r.status == 'skipped')
-        self.unanswered_count = sum(1 for r in all_responses if r.status == 'unanswered')
+    @classmethod
+    def from_dict(cls, data):
+        if not data: return None
+        return cls(**data)
 
     def to_dict(self):
         return {
@@ -80,8 +63,8 @@ class ExamSession(db.Model):
             'student_id': self.student_id,
             'current_question_index': self.current_question_index,
             'status': self.status,
-            'start_time': self.start_time.isoformat() if self.start_time else None,
-            'end_time': self.end_time.isoformat() if self.end_time else None,
+            'start_time': self.start_time.isoformat() if hasattr(self.start_time, 'isoformat') else self.start_time,
+            'end_time': self.end_time.isoformat() if hasattr(self.end_time, 'isoformat') else self.end_time,
             'time_remaining_seconds': self.time_remaining_seconds,
             'paused_duration_seconds': self.paused_duration_seconds or 0,
             'tts_rate': self.tts_rate,
@@ -89,5 +72,6 @@ class ExamSession(db.Model):
             'skipped_count': self.skipped_count or 0,
             'unanswered_count': self.unanswered_count or 0,
             'generated_pdf_path': self.generated_pdf_path,
-            'last_auto_save': self.last_auto_save.isoformat() if self.last_auto_save else None,
+            'last_auto_save': self.last_auto_save.isoformat() if hasattr(self.last_auto_save, 'isoformat') else self.last_auto_save,
         }
+

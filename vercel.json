@@ -1,0 +1,22 @@
+{
+    "version": 2,
+    "builds": [
+        {
+            "src": "frontend/public/**/*",
+            "use": "@vercel/static-build",
+            "config": {
+                "distDir": "frontend/public"
+            }
+        }
+    ],
+    "rewrites": [
+        {
+            "source": "/api/:path*",
+            "destination": "https://vaanipariksha-backend.onrender.com/api/:path*"
+        },
+        {
+            "source": "/exam/:session_id",
+            "destination": "/exam/index.html?session_id=:session_id"
+        }
+    ]
+}

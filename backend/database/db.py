@@ -1,63 +1,54 @@
 """
 Database initialization and connection management.
-Supports PostgreSQL (production/AWS RDS) with SQLite fallback for demo.
+Supports MongoDB.
 """
 import os
-from flask_sqlalchemy import SQLAlchemy
+from pymongo import MongoClient
+import pymongo
 
-db = SQLAlchemy()
-
+db = None
+client = None
 
 def init_db(app):
-    """Initialize the database with the Flask app.
-
-    Attempts PostgreSQL connection first. Falls back to SQLite if
-    PostgreSQL is unavailable (for hackathon demo convenience).
-    """
-    # Check if PostgreSQL URI is configured but might be unavailable
-    uri = app.config.get('SQLALCHEMY_DATABASE_URI', '')
+    """Initialize the MongoDB database with the Flask app."""
+    global db, client
     
-    if uri.startswith('postgresql'):
-        # Try PostgreSQL first
-        try:
-            import psycopg2
-            parts = _parse_pg_uri(uri)
-            conn = psycopg2.connect(
-                host=parts['host'], port=parts['port'],
-                dbname=parts['dbname'], user=parts['user'],
-                password=parts['password'], connect_timeout=3
-            )
-            conn.close()
-            print("  [OK] PostgreSQL connection verified: " + parts['host'] + ":" + parts['port'])
-        except Exception:
-            # PostgreSQL not available - fallback to SQLite
-            base_dir = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
-            sqlite_path = os.path.join(base_dir, 'vaanipariksha.db')
-            sqlite_uri = f'sqlite:///{sqlite_path}'
-            app.config['SQLALCHEMY_DATABASE_URI'] = sqlite_uri
-            print("  [WARN] PostgreSQL unavailable, using SQLite fallback")
-            print("  [INFO] To use PostgreSQL: start local server or set AWS_RDS_HOST")
-            print("  [OK] SQLite database: " + sqlite_path)
+    uri = app.config.get('MONGO_URI')
+    
+    try:
+        client = MongoClient(uri, serverSelectionTimeoutMS=5000)
+        # Verify connection
+        client.admin.command('ping')
+        
+        # Get database name from URI, default to vaanipariksha_db
+        db = client.get_database()
+        
+        # Create indexes if they don't exist
+        with app.app_context():
+            _create_indexes()
+            
+        print(f"  [OK] MongoDB connection verified: {uri.split('@')[-1] if '@' in uri else uri}")
+    except Exception as e:
+        print(f"  [ERROR] MongoDB unavailable: {e}")
+        print("  [INFO] Please start MongoDB server or configure MONGO_URI")
 
-    db.init_app(app)
+def _create_indexes():
+    """Create commonly queried indexes"""
+    if db is None:
+        return
+        
+    try:
+        # Sessions indexes
+        if 'sessions' in db.list_collection_names():
+            db.sessions.create_index([("exam_id", pymongo.ASCENDING)])
+            db.sessions.create_index([("student_enrollment", pymongo.ASCENDING)])
 
-    with app.app_context():
-        # Import models so they are registered with SQLAlchemy
-        from backend.models import exam, question, session, response  # noqa: F401
-        db.create_all()
+        # Questions index
+        if 'questions' in db.list_collection_names():
+            db.questions.create_index([("exam_id", pymongo.ASCENDING), ("question_order_index", pymongo.ASCENDING)])
+    except Exception as e:
+        print(f"  [WARN] Failed to create indexes: {e}")
 
+def get_db():
     return db
 
-
-def _parse_pg_uri(uri):
-    """Parse a PostgreSQL URI into components."""
-    # postgresql://user:pass@host:port/dbname
-    from urllib.parse import urlparse
-    parsed = urlparse(uri)
-    return {
-        'host': parsed.hostname or 'localhost',
-        'port': str(parsed.port or 5432),
-        'dbname': (parsed.path or '/vaanipariksha_db').lstrip('/'),
-        'user': parsed.username or 'postgres',
-        'password': parsed.password or '',
-    }

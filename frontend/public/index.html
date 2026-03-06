@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="VaaniPariksha — Voice-based examination platform for accessible education">
+    <title>VaaniPariksha — Start Your Exam</title>
+    <link rel="stylesheet" href="./static/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+    
+</head>
+<body>
+    <!-- Lockdown warning (only shown on exam page) -->
+    <div class="lockdown-banner" id="lockdownBanner" role="alert" style="display:none;">
+        ⚠ Exam lockdown active — Copy, paste, and tab switching are monitored
+    </div>
+
+    <!-- Navbar — links depend on role set by child template -->
+    <nav class="navbar" role="navigation" aria-label="Main navigation">
+        <div class="container">
+            <a href="/" class="logo" aria-label="VaaniPariksha Home">
+                <span class="logo-icon">🎙</span>
+                <span>VaaniPariksha</span>
+            </a>
+            <ul class="nav-links">
+                
+{# Student page — no upload or examiner links shown #}
+
+                <li>
+                    <div class="a11y-controls">
+                        <button class="a11y-btn" id="contrastToggle" title="Toggle High Contrast" aria-label="Toggle High Contrast">◐</button>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Toast notifications -->
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+
+    <!-- Main content -->
+    <main id="mainContent" role="main">
+        
+<div class="container" style="max-width: 700px; margin-top: 60px; margin-bottom: 60px; text-align: center;">
+
+    <!-- Header -->
+    <div style="margin-bottom: 40px;">
+        <div style="font-size: 4rem; margin-bottom: 16px;">🎙</div>
+        <h1 style="font-size: 2.2rem; font-weight: 800; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+            VaaniPariksha
+        </h1>
+        <p style="color: var(--text-secondary); font-size: 1.1rem; margin-top: 8px;">
+            Voice-Based Examination Platform for Visually Impaired Students
+        </p>
+    </div>
+
+    <!-- Voice Enrollment Card -->
+    <div class="card glass-panel" id="enrollmentCard" style="padding: 40px 36px;">
+
+        <!-- Step indicator -->
+        <div id="stepIndicator" style="display: flex; justify-content: center; gap: 10px; margin-bottom: 32px;">
+            <span class="step-dot active" id="dot1" title="Step 1: Name"></span>
+            <span class="step-dot" id="dot2" title="Step 2: Enrollment"></span>
+            <span class="step-dot" id="dot3" title="Step 3: Ready"></span>
+        </div>
+
+        <!-- Voice status hub -->
+        <section class="voice-indicator glass-panel" id="voiceIndicator" aria-label="Voice status" style="margin-bottom: 28px;">
+            <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+                <button class="mic-btn" id="micBtn" aria-label="Microphone" style="pointer-events:none;">🎙</button>
+                <div class="sound-waves" id="soundWaves" style="display:none;" aria-hidden="true">
+                    <div class="sound-wave"></div><div class="sound-wave"></div>
+                    <div class="sound-wave"></div><div class="sound-wave"></div><div class="sound-wave"></div>
+                </div>
+            </div>
+            <div class="voice-status-text" id="voiceStatus">
+                Press <kbd style="background:var(--bg-glass);padding:2px 8px;border-radius:4px;border:1px solid var(--border-color);">SPACE</kbd> to begin voice enrollment
+            </div>
+        </section>
+
+        <!-- Prompt text (displayed in sync with TTS) -->
+        <div id="promptText" style="font-size: 1.15rem; font-weight: 600; color: var(--text-primary); min-height: 60px; margin-bottom: 20px;">
+            Press spacebar when you are ready to begin.
+        </div>
+
+        <!-- Heard text display -->
+        <div id="heardBox" style="display:none; background: var(--bg-glass); border:1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px 20px; margin-bottom: 20px; font-size: 1rem; color: var(--text-secondary);">
+            I heard: <strong id="heardText" style="color:var(--accent-secondary);">&nbsp;</strong>
+        </div>
+
+        <!-- Confirmation buttons (shown after low-confidence capture) -->
+        <div id="confirmButtons" style="display:none; gap: 12px; justify-content: center; margin-bottom: 20px;">
+            <button class="btn btn-success" id="confirmYesBtn">✓ Confirm (say "yes")</button>
+            <button class="btn btn-secondary" id="confirmNoBtn">↩ Retry (say "no")</button>
+        </div>
+
+        <!-- Enrolled info (shown at step 3) -->
+        <div id="enrolledSummary" style="display:none; text-align:left; margin-bottom: 24px;">
+            <div class="card" style="background: rgba(0,200,100,0.07); border: 1px solid rgba(0,200,100,0.3); padding: 20px 24px;">
+                <p style="margin:0 0 6px; color:var(--text-secondary); font-size: 0.85rem;">STUDENT NAME</p>
+                <p id="summaryName" style="margin:0 0 16px; font-size: 1.1rem; font-weight: 700; color: var(--text-primary);"></p>
+                <p style="margin:0 0 6px; color:var(--text-secondary); font-size: 0.85rem;">ENROLLMENT NUMBER</p>
+                <p id="summaryEnroll" style="margin:0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary);"></p>
+            </div>
+        </div>
+
+        <!-- Start Exam Button (voice triggers this, also shown as visual cue at step 3) -->
+        <button id="startExamBtn" class="btn btn-primary btn-lg" style="display:none; width: 100%; font-size: 1.1rem;">
+            🎙 Start Voice Exam
+        </button>
+
+        <!-- Exam ID (hidden, injected by server) -->
+        <input type="hidden" id="examIdInput" value="">
+    </div>
+
+    <!-- Accessibility note -->
+    <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 24px;">
+        This platform is fully voice-driven. All instructions are read aloud.
+        Keyboard: <kbd>SPACE</kbd> to start · Voice commands control everything else.
+    </p>
+</div>
+
+<style>
+.step-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--border-color); transition: background 0.3s, transform 0.3s;
+}
+.step-dot.active {
+    background: var(--accent-primary); transform: scale(1.4);
+}
+.step-dot.done {
+    background: var(--accent-secondary);
+}
+</style>
+
+    </main>
+
+    <script>
+        // High contrast toggle
+        document.getElementById('contrastToggle').addEventListener('click', function() {
+            document.body.classList.toggle('high-contrast');
+            this.classList.toggle('active');
+            localStorage.setItem('highContrast', document.body.classList.contains('high-contrast'));
+        });
+        if (localStorage.getItem('highContrast') === 'true') {
+            document.body.classList.add('high-contrast');
+            document.getElementById('contrastToggle').classList.add('active');
+        }
+
+        function showToast(message, type = 'info', duration = 4000) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100px)';
+                toast.style.transition = 'all 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+    </script>
+
+    
+<script src="./static/js/audio_recorder.js"></script>
+<script src="./static/js/student_home.js"></script>
+
+</body>
+</html>
